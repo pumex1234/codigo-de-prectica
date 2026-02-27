@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DNA Alignment Studio</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+:root{
+  --bg:#0b0f1c; --surf:#131a28; --surf2:#1a2438; --bdr:#1e3356;
+  --cyan:#00d4ff; --green:#39ff14; --orange:#ff6b35; --purple:#a855f7;
+  --txt:#e2e8f0; --txt2:#7a8fa8;
+  --cd:#c084fc; --cu:#38bdf8; --cl:#4ade80; --cho:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--txt);font-family:'Space Mono',monospace;min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:linear-gradient(rgba(0,212,255,.025) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(0,212,255,.025) 1px,transparent 1px);
+  background-size:36px 36px;}
+.wrap{max-width:100%;padding:0 14px;position:relative;z-index:1;}
+header{padding:18px 0 12px;border-bottom:1px solid var(--bdr);margin-bottom:14px;}
+header h1{font-family:'Syne',sans-serif;font-size:clamp(1.3rem,3vw,2rem);font-weight:800;
+  background:linear-gradient(135deg,var(--cyan),var(--green));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+header p{color:var(--txt2);font-size:.72rem;margin-top:3px;}
+
+.tabs{display:flex;gap:3px;margin-bottom:12px;background:var(--surf);padding:3px;
+  border-radius:7px;border:1px solid var(--bdr);width:fit-content;}
+.tab{padding:7px 15px;border-radius:4px;border:none;background:transparent;
+  color:var(--txt2);font-family:'Space Mono',monospace;font-size:.73rem;cursor:pointer;font-weight:700;transition:all .2s;}
+.tab.active{background:var(--cyan);color:#000;}
+.tab:hover:not(.active){background:var(--surf2);color:var(--txt);}
+.panel{display:none;}.panel.active{display:block;}
+
+.inp-sec{background:var(--surf);border:1px solid var(--bdr);border-radius:9px;padding:13px;margin-bottom:10px;}
+.inp-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:9px;}
+@media(max-width:540px){.inp-row{grid-template-columns:1fr;}}
+label{display:block;font-size:.65rem;color:var(--cyan);margin-bottom:3px;letter-spacing:1px;text-transform:uppercase;}
+input[type=text],input[type=number]{
+  background:var(--surf2);border:1px solid var(--bdr);border-radius:4px;
+  color:var(--txt);font-family:'Space Mono',monospace;font-size:.9rem;
+  padding:6px 10px;width:100%;text-transform:uppercase;}
+input:focus{outline:none;border-color:var(--cyan);}
+.prm{display:flex;gap:8px;flex-wrap:wrap;}
+.prm-g{flex:1;min-width:70px;max-width:110px;}
+.prm-g input{padding:5px 8px;font-size:.8rem;}
+button{font-family:'Space Mono',monospace;cursor:pointer;border:none;border-radius:4px;font-weight:700;transition:all .15s;}
+.btn-go{background:var(--cyan);color:#000;padding:8px 15px;font-size:.75rem;margin-top:9px;}
+.btn-go:hover{filter:brightness(1.1);}
+.btn-nav{background:var(--surf2);color:var(--txt);border:1px solid var(--bdr);padding:5px 10px;font-size:.88rem;min-width:35px;}
+.btn-nav:hover{background:var(--bdr);}
+.btn-nav:disabled{opacity:.3;cursor:default;}
+.btn-auto{background:var(--green);color:#000;padding:5px 12px;font-size:.73rem;}
+.btn-auto.on{background:var(--orange);}
+.infobox{background:var(--surf2);border-left:3px solid var(--cyan);border-radius:0 6px 6px 0;
+  padding:9px 13px;margin:9px 0;font-size:.73rem;min-height:40px;line-height:1.75;}
+.infobox .hl{color:var(--green);font-weight:700;}
+.infobox .wn{color:var(--orange);}
+.nav{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px;}
+.cnt{font-size:.65rem;color:var(--txt2);}
+.spd{display:flex;align-items:center;gap:4px;font-size:.67rem;color:var(--txt2);}
+input[type=range]{width:58px;accent-color:var(--cyan);}
+.leg{display:flex;gap:8px;flex-wrap:wrap;font-size:.63rem;margin-top:6px;}
+.leg span{display:flex;align-items:center;gap:3px;}
+.ldot{width:8px;height:8px;border-radius:2px;display:inline-block;}
+.slbls{display:flex;gap:8px;margin-bottom:6px;font-size:.67rem;flex-wrap:wrap;}
+.slbl{display:flex;align-items:center;gap:4px;background:var(--surf2);
+  border:1px solid var(--bdr);border-radius:4px;padding:2px 7px;}
+.slbl-k{font-size:.59rem;font-weight:700;letter-spacing:1px;}
+.slbl-v{letter-spacing:3px;font-size:.76rem;font-weight:700;}
+
+/* ========= MATRIX ========= */
+.mat-outer{overflow-x:auto;margin-top:10px;padding-bottom:10px;}
+table.mat{border-collapse:separate;border-spacing:2px;}
+table.mat th{padding:3px 5px;text-align:center;border-radius:4px;
+  background:var(--surf2);font-size:.82rem;font-weight:700;white-space:nowrap;}
+th.thc{color:var(--orange);font-size:.55rem;line-height:1.2;}
+th.th1{color:var(--cyan);}
+th.th2{color:var(--green);}
+
+/* init cells */
+td.c0{width:48px;min-width:48px;height:48px;text-align:center;vertical-align:middle;
+  background:var(--surf2);border:1px solid var(--bdr);border-radius:5px;
+  font-size:1rem;font-weight:700;color:var(--txt);transition:background .2s,border-color .2s;}
+/* full cells */
+td.cf{width:118px;min-width:118px;height:88px;vertical-align:top;
+  background:var(--surf2);border:1px solid var(--bdr);border-radius:5px;
+  padding:3px 4px 2px 4px;position:relative;transition:background .2s,border-color .2s;}
+/* hidden */
+td.ch{background:transparent;border:1px solid transparent;
+  width:118px;min-width:118px;height:88px;}
+td.ch0{background:transparent;border:1px solid transparent;
+  width:48px;min-width:48px;height:48px;}
+
+/* 3 calc lines */
+.rd,.ru,.rl{display:flex;align-items:baseline;gap:2px;
+  line-height:1.6;font-size:.6rem;white-space:nowrap;}
+.rd{color:var(--cd);}
+.ru{color:var(--cu);}
+.rl{color:var(--cl);}
+.ar{font-size:.75rem;min-width:11px;display:inline-block;}
+.ov{font-weight:700;}
+/* chosen = underline in yellow */
+.rd.ch .ov,.ru.ch .ov,.rl.ch .ov{color:var(--cho);}
+.rd.ch,.ru.ch,.rl.ch{text-decoration:underline;text-decoration-color:var(--cho);}
+/* big score bottom-right */
+.bs{position:absolute;bottom:4px;right:6px;
+  font-size:1.12rem;font-weight:700;color:var(--txt);}
+
+/* cell states */
+td.sCur{background:#082030!important;border:2px solid var(--cyan)!important;}
+td.sCur .bs{color:var(--cyan);}
+td.sTr{background:#200838!important;border:2px solid var(--purple)!important;}
+td.sTr .bs,.sTr.c0{color:#d8b4fe;}
+td.sBest{border:2px solid var(--green)!important;}
+td.sBest .bs{color:var(--green);}
+td.sD{background:rgba(192,132,252,.1)!important;border-color:var(--cd)!important;}
+td.sU{background:rgba(56,189,248,.1)!important;border-color:var(--cu)!important;}
+td.sL{background:rgba(74,222,128,.1)!important;border-color:var(--cl)!important;}
+
+/* result */
+.resbox{background:var(--surf);border:1px solid var(--green);border-radius:9px;
+  padding:14px;margin-top:12px;font-size:.79rem;line-height:2;}
+.resbox h3{font-family:'Syne',sans-serif;color:var(--green);margin-bottom:7px;font-size:.88rem;}
+/* monospace pre for perfectly aligned sequences */
+.alnpre{
+  font-family:'Space Mono',monospace;
+  font-size:1rem;
+  line-height:1.7;
+  letter-spacing:0;
+  white-space:pre;
+  margin:0;
+  padding:0;
+  background:transparent;
+  border:none;
+}
+.aln{font-family:'Space Mono',monospace;letter-spacing:4px;margin:2px 0;font-size:.86rem;}
+.aln.a1{color:var(--cyan);}.aln.am{color:var(--green);}.aln.a2{color:var(--orange);}
+.badge{display:inline-block;background:var(--green);color:#000;
+  padding:1px 8px;border-radius:20px;font-weight:700;font-size:.7rem;margin-left:5px;}
+
+/* BWT */
+.bws{background:var(--surf2);border:1px solid var(--bdr);border-radius:6px;padding:10px;margin-bottom:8px;font-size:.73rem;}
+.bws h4{color:var(--cyan);margin-bottom:5px;font-size:.75rem;}
+table.rt td{min-width:18px;padding:0 2px;font-size:.69rem;}
+table.rt td.rs{color:var(--green);}table.rt td.rb{color:var(--orange);font-weight:700;}
+table.rt tr.rc td{background:rgba(0,212,255,.08);}
+.fbar{display:flex;gap:2px;flex-wrap:wrap;margin:4px 0;}
+.fc{width:22px;height:22px;display:flex;align-items:center;justify-content:center;
+  border-radius:3px;font-size:.71rem;font-weight:700;background:var(--surf);border:1px solid var(--bdr);}
+.fc.fh{background:var(--cyan);color:#000;}
+.fc.fr{background:rgba(168,85,247,.3);border-color:#a855f7;color:#e9d5ff;}
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:var(--surf);}
+::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:3px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>🧬 DNA Alignment Studio</h1>
+  <p>Cada celda muestra los 3 cálculos como en la pizarra · NW · SW · BWT</p>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="showTab('nw')">Needleman-Wunsch</button>
+  <button class="tab"        onclick="showTab('sw')">Smith-Waterman</button>
+  <button class="tab"        onclick="showTab('bwt')">BWT / FM-Index</button>
+</div>
+
+<!-- NW -->
+<div id="pnl-nw" class="panel active">
+  <div class="inp-sec">
+    <div class="inp-row">
+      <div><label>Cadena 1 — filas ↓</label>
+        <input id="nw-s1" type="text" value="GATTN" maxlength="9"
+          oninput="this.value=this.value.toUpperCase().replace(/[^ACGTN]/g,'')"></div>
+      <div><label>Cadena 2 — columnas →</label>
+        <input id="nw-s2" type="text" value="GCATA" maxlength="9"
+          oninput="this.value=this.value.toUpperCase().replace(/[^ACGTN]/g,'')"></div>
+    </div>
+    <div class="prm">
+      <div class="prm-g"><label>Match</label><input id="nw-M" type="number" value="1"></div>
+      <div class="prm-g"><label>Mismatch</label><input id="nw-X" type="number" value="-1"></div>
+      <div class="prm-g"><label>Gap</label><input id="nw-G" type="number" value="-1"></div>
+    </div>
+    <button class="btn-go" onclick="initAlg('nw')">▶ Inicializar</button>
+  </div>
+  <div id="nw-info" class="infobox">Ingresa las cadenas y presiona <b>Inicializar</b>.</div>
+  <div class="nav">
+    <button class="btn-nav" id="nw-fi" onclick="algGo('nw',0)"    disabled>⏮</button>
+    <button class="btn-nav" id="nw-pv" onclick="algStep('nw',-1)" disabled>◀</button>
+    <button class="btn-auto"id="nw-au" onclick="algAuto('nw')"    disabled>▶ Auto</button>
+    <button class="btn-nav" id="nw-nx" onclick="algStep('nw',1)"  disabled>▶</button>
+    <button class="btn-nav" id="nw-la" onclick="algGo('nw',1e9)"  disabled>⏭</button>
+    <div class="spd">Vel:<input type="range" id="nw-sp" min="100" max="1800" value="700"></div>
+    <span class="cnt" id="nw-ct"></span>
+  </div>
+  <div class="leg">
+    <span style="color:var(--cd)">↖ Diagonal</span>
+    <span style="color:var(--cu)">↑ Arriba</span>
+    <span style="color:var(--cl)">← Izquierda</span>
+    <span style="color:var(--cho)">subrayado=elegido</span>
+    <span><span class="ldot" style="background:#082030;outline:1px solid var(--cyan)"></span>Actual</span>
+    <span><span class="ldot" style="background:#200838;outline:1px solid var(--purple)"></span>Traceback</span>
+  </div>
+  <div class="mat-outer">
+    <div class="slbls">
+      <div class="slbl"><span class="slbl-k" style="color:var(--cyan)">C1 FILAS↓</span><span class="slbl-v" style="color:var(--cyan)" id="nw-l1">—</span></div>
+      <div class="slbl"><span class="slbl-k" style="color:var(--green)">C2 COLS→</span><span class="slbl-v" style="color:var(--green)" id="nw-l2">—</span></div>
+    </div>
+    <div id="nw-tbl"></div>
+  </div>
+  <div id="nw-res" class="resbox" style="display:none"></div>
+</div>
+
+<!-- SW -->
+<div id="pnl-sw" class="panel">
+  <div class="inp-sec">
+    <div class="inp-row">
+      <div><label>Cadena 1 — filas ↓</label>
+        <input id="sw-s1" type="text" value="GATTN" maxlength="9"
+          oninput="this.value=this.value.toUpperCase().replace(/[^ACGTN]/g,'')"></div>
+      <div><label>Cadena 2 — columnas →</label>
+        <input id="sw-s2" type="text" value="GCATA" maxlength="9"
+          oninput="this.value=this.value.toUpperCase().replace(/[^ACGTN]/g,'')"></div>
+    </div>
+    <div class="prm">
+      <div class="prm-g"><label>Match</label><input id="sw-M" type="number" value="1"></div>
+      <div class="prm-g"><label>Mismatch</label><input id="sw-X" type="number" value="-1"></div>
+      <div class="prm-g"><label>Gap</label><input id="sw-G" type="number" value="-1"></div>
+    </div>
+    <button class="btn-go" onclick="initAlg('sw')">▶ Inicializar</button>
+  </div>
+  <div id="sw-info" class="infobox">Ingresa las cadenas y presiona <b>Inicializar</b>.</div>
+  <div class="nav">
+    <button class="btn-nav" id="sw-fi" onclick="algGo('sw',0)"    disabled>⏮</button>
+    <button class="btn-nav" id="sw-pv" onclick="algStep('sw',-1)" disabled>◀</button>
+    <button class="btn-auto"id="sw-au" onclick="algAuto('sw')"    disabled>▶ Auto</button>
+    <button class="btn-nav" id="sw-nx" onclick="algStep('sw',1)"  disabled>▶</button>
+    <button class="btn-nav" id="sw-la" onclick="algGo('sw',1e9)"  disabled>⏭</button>
+    <div class="spd">Vel:<input type="range" id="sw-sp" min="100" max="1800" value="700"></div>
+    <span class="cnt" id="sw-ct"></span>
+  </div>
+  <div class="leg">
+    <span style="color:var(--cd)">↖ Diagonal</span>
+    <span style="color:var(--cu)">↑ Arriba</span>
+    <span style="color:var(--cl)">← Izquierda</span>
+    <span style="color:var(--cho)">subrayado=elegido</span>
+    <span><span class="ldot" style="background:#082030;outline:1px solid var(--cyan)"></span>Actual</span>
+    <span><span class="ldot" style="background:#200838;outline:1px solid var(--purple)"></span>Traceback</span>
+    <span><span class="ldot" style="background:transparent;outline:2px solid var(--green)"></span>Máximo</span>
+  </div>
+  <div class="mat-outer">
+    <div class="slbls">
+      <div class="slbl"><span class="slbl-k" style="color:var(--cyan)">C1 FILAS↓</span><span class="slbl-v" style="color:var(--cyan)" id="sw-l1">—</span></div>
+      <div class="slbl"><span class="slbl-k" style="color:var(--green)">C2 COLS→</span><span class="slbl-v" style="color:var(--green)" id="sw-l2">—</span></div>
+    </div>
+    <div id="sw-tbl"></div>
+  </div>
+  <div id="sw-res" class="resbox" style="display:none"></div>
+</div>
+
+<!-- BWT -->
+<div id="pnl-bwt" class="panel">
+  <div class="inp-sec">
+    <div class="inp-row">
+      <div><label>Texto (cualquier letra A-Z)</label>
+        <input id="bwt-tx" type="text" value="BANANA" maxlength="20"
+          oninput="this.value=this.value.toUpperCase().replace(/[^A-Z]/g,'')"></div>
+      <div><label>Patrón a buscar</label>
+        <input id="bwt-pt" type="text" value="ANA" maxlength="12"
+          oninput="this.value=this.value.toUpperCase().replace(/[^A-Z]/g,'')"></div>
+    </div>
+    <button class="btn-go" onclick="initBWT()">▶ Inicializar</button>
+  </div>
+  <div id="bwt-info" class="infobox">Ingresa texto y patrón, luego <b>Inicializar</b>.</div>
+  <div class="nav">
+    <button class="btn-nav" id="bwt-fi" onclick="bwtGo(0)"    disabled>⏮</button>
+    <button class="btn-nav" id="bwt-pv" onclick="bwtStep(-1)" disabled>◀</button>
+    <button class="btn-auto"id="bwt-au" onclick="algAuto('bwt')" disabled>▶ Auto</button>
+    <button class="btn-nav" id="bwt-nx" onclick="bwtStep(1)"  disabled>▶</button>
+    <button class="btn-nav" id="bwt-la" onclick="bwtGo(1e9)"  disabled>⏭</button>
+    <div class="spd">Vel:<input type="range" id="bwt-sp" min="200" max="2000" value="900"></div>
+    <span class="cnt" id="bwt-ct"></span>
+  </div>
+  <div id="bwt-body" style="margin-top:11px"></div>
+  <div id="bwt-res" class="resbox" style="display:none"></div>
+</div>
+</div>
+
+<script>
+"use strict";
+
+// ── helpers ──────────────────────────────────────────────
+function gid(id){ return document.getElementById(id); }
+
+function showTab(t){
+  document.querySelectorAll('.tab').forEach(function(e){ e.classList.remove('active'); });
+  document.querySelectorAll('.panel').forEach(function(e){ e.classList.remove('active'); });
+  var idx = ['nw','sw','bwt'].indexOf(t);
+  document.querySelectorAll('.tab')[idx].classList.add('active');
+  gid('pnl-'+t).classList.add('active');
+}
+
+var TIMERS = {};
+function stopAuto(a){
+  if(TIMERS[a]){ clearTimeout(TIMERS[a]); delete TIMERS[a]; }
+  var b = gid(a+'-au');
+  if(b){ b.textContent = '▶ Auto'; b.classList.remove('on'); }
+}
+
+function algAuto(a){
+  if(TIMERS[a]){ stopAuto(a); return; }
+  var btn = gid(a+'-au');
+  btn.textContent = '⏸ Pausa'; btn.classList.add('on');
+  function tick(){
+    var spd = 1800 - parseInt(gid(a+'-sp').value);
+    var st = STATES[a];
+    if(!st || st.cur >= st.steps.length - 1){ stopAuto(a); return; }
+    algStep(a, 1);
+    TIMERS[a] = setTimeout(tick, spd);
+  }
+  TIMERS[a] = setTimeout(tick, 60);
+}
+
+function updNav(a, cur, tot){
+  gid(a+'-pv').disabled = cur <= 0;
+  gid(a+'-fi').disabled = cur <= 0;
+  gid(a+'-nx').disabled = cur >= tot - 1;
+  gid(a+'-la').disabled = cur >= tot - 1;
+}
+function enNav(a, tot){
+  ['pv','fi','nx','la','au'].forEach(function(b){ gid(a+'-'+b).disabled = false; });
+  updNav(a, 0, tot);
+}
+
+// ── global state ─────────────────────────────────────────
+var STATES = { nw: null, sw: null, bwt: null };
+
+// ── compute NW/SW ─────────────────────────────────────────
+function compute(s1, s2, M, X, G, isLocal){
+  var n = s1.length, m = s2.length;
+  // S = score matrix, A = arrow matrix, D = detail matrix
+  var S = [], A = [], D = [];
+  for(var i = 0; i <= n; i++){
+    S.push(new Array(m+1).fill(0));
+    A.push(new Array(m+1).fill(''));
+    D.push(new Array(m+1).fill(null));
+  }
+  // Initialization
+  if(!isLocal){
+    for(var i = 1; i <= n; i++){ S[i][0] = i * G; A[i][0] = '\u2191'; }
+    for(var j = 1; j <= m; j++){ S[0][j] = j * G; A[0][j] = '\u2190'; }
+  }
+
+  var maxV = 0, mxI = 0, mxJ = 0;
+  var steps = [];
+  steps.push({
+    ph: 'init',
+    desc: isLocal
+      ? '<b>Inicializaci\u00f3n SW</b>: Primera fila y columna = <b>0</b> (alineamiento local)'
+      : '<b>Inicializaci\u00f3n NW</b>: Fila 0 = j\u00d7('+G+') &nbsp;|&nbsp; Columna 0 = i\u00d7('+G+')'
+  });
+
+  for(var i = 1; i <= n; i++){
+    for(var j = 1; j <= m; j++){
+      var isM = (s1[i-1] === s2[j-1]);
+      var sub = isM ? M : X;
+      var dv  = S[i-1][j-1] + sub;
+      var uv  = S[i-1][j]   + G;
+      var lv  = S[i][j-1]   + G;
+      var best = isLocal ? Math.max(0, dv, uv, lv) : Math.max(dv, uv, lv);
+
+      S[i][j] = best;
+      D[i][j] = { dv:dv, uv:uv, lv:lv, sub:sub, sd:S[i-1][j-1], su:S[i-1][j], sl:S[i][j-1] };
+
+      if(isLocal && best === 0){
+        A[i][j] = '0';
+      } else {
+        var dirs = [];
+        if(dv === best) dirs.push('\u2196');
+        if(uv === best) dirs.push('\u2191');
+        if(lv === best) dirs.push('\u2190');
+        A[i][j] = dirs.join('');
+      }
+      if(isLocal && best > maxV){ maxV = best; mxI = i; mxJ = j; }
+
+      var ms = isM
+        ? '<span class="hl">Match</span> '+s1[i-1]+'='+s2[j-1]
+        : '<span class="wn">Mismatch</span> '+s1[i-1]+'\u2260'+s2[j-1];
+
+      steps.push({
+        ph:'fill', ci:i, cj:j,
+        desc: 'Celda ['+i+','+j+'] &nbsp; '+ms+'<br>'
+          +'<span style="color:var(--cd)">\u2196 Diag: '+S[i-1][j-1]+' + ('+sub+') = <b>'+dv+'</b></span><br>'
+          +'<span style="color:var(--cu)">\u2191 Arriba: '+S[i-1][j]+' + ('+G+') = <b>'+uv+'</b></span><br>'
+          +'<span style="color:var(--cl)">\u2190 Izquierda: '+S[i][j-1]+' + ('+G+') = <b>'+lv+'</b></span><br>'
+          +'\u2192 <b>M\u00e1ximo = '+best+'</b> &nbsp; Flecha: <b>'+(A[i][j]||'0 (reset)')+'</b>'
+      });
+    }
+  }
+
+  // Traceback
+  var ti = isLocal ? mxI : n;
+  var tj = isLocal ? mxJ : m;
+  var trSet = new Set();
+  while(isLocal ? S[ti][tj] > 0 : (ti > 0 || tj > 0)){
+    trSet.add(ti+','+tj);
+    var d = A[ti][tj];
+    if(d.indexOf('\u2196') >= 0){ ti--; tj--; }
+    else if(d.indexOf('\u2191') >= 0){ ti--; }
+    else if(d.indexOf('\u2190') >= 0){ tj--; }
+    else break;
+  }
+  if(!isLocal) trSet.add('0,0');
+
+  // Build alignment strings
+  var a1='', am='', a2='';
+  var ri = isLocal ? mxI : n;
+  var rj = isLocal ? mxJ : m;
+  while(isLocal ? S[ri][rj] > 0 : (ri > 0 || rj > 0)){
+    var d = A[ri][rj];
+    if(d.indexOf('\u2196') >= 0){
+      var c1=s1[ri-1], c2=s2[rj-1];
+      a1=c1+a1; a2=c2+a2; am=(c1===c2?'|':'\u00b7')+am; ri--; rj--;
+    } else if(d.indexOf('\u2191') >= 0){
+      a1=s1[ri-1]+a1; a2='-'+a2; am=' '+am; ri--;
+    } else if(d.indexOf('\u2190') >= 0){
+      a1='-'+a1; a2=s2[rj-1]+a2; am=' '+am; rj--;
+    } else break;
+  }
+
+  // Traceback steps
+  var tarr = Array.from(trSet);
+  for(var t = 0; t < tarr.length; t++){
+    steps.push({
+      ph:'trace',
+      trSet: new Set(tarr.slice(t)),
+      desc: '<b>Traceback</b>: siguiendo flechas desde '+(isLocal?'m\u00e1ximo ['+mxI+','+mxJ+']':'['+n+','+m+']')
+    });
+  }
+  steps.push({
+    ph:'done', trSet: trSet,
+    desc: '<span class="hl">\u2705 Alineamiento completado</span> \u2014 Score: <b>'+(isLocal?maxV:S[n][m])+'</b>'
+  });
+
+  return { S:S, A:A, D:D, steps:steps, n:n, m:m, maxV:maxV, mxI:mxI, mxJ:mxJ, a1:a1, am:am, a2:a2 };
+}
+
+// ── build table HTML ──────────────────────────────────────
+function buildTable(divId, s1, s2){
+  var n = s1.length, m = s2.length;
+  var h = '<table class="mat"><thead><tr>';
+  h += '<th class="thc">\u2193\\\u2192</th>';
+  h += '<th class="th1">\u2014</th>';
+  for(var j = 0; j < m; j++) h += '<th class="th2">'+s2[j]+'</th>';
+  h += '</tr></thead><tbody>';
+  for(var i = 0; i <= n; i++){
+    h += '<tr><th class="th1">'+(i===0?'\u2014':s1[i-1])+'</th>';
+    for(var j = 0; j <= m; j++){
+      h += '<td id="'+divId+'__'+i+'_'+j+'" class="ch0"></td>';
+    }
+    h += '</tr>';
+  }
+  h += '</tbody></table>';
+  gid(divId).innerHTML = h;
+}
+
+// ── paint one cell ────────────────────────────────────────
+function paintCell(divId, i, j, S, A, D, isLocal, mxI, mxJ, state){
+  var td = gid(divId+'__'+i+'_'+j);
+  if(!td) return;
+  td.className = '';
+  td.innerHTML = '';
+
+  if(state === 'hidden'){
+    td.className = (i===0||j===0) ? 'ch0' : 'ch';
+    return;
+  }
+
+  var score = S[i][j];
+
+  // Row 0 or Col 0 — small init cell
+  if(i === 0 || j === 0){
+    var cls = 'c0';
+    if(state === 'trace')   cls += ' sTr';
+    else if(state === 'cur') cls += ' sCur';
+    td.className = cls;
+    td.textContent = score;
+    return;
+  }
+
+  // Full data cell
+  var cls = 'cf';
+  if(state === 'trace')            cls += ' sTr';
+  else if(state === 'cur')         cls += ' sCur';
+  else if(isLocal && i===mxI && j===mxJ) cls += ' sBest';
+  td.className = cls;
+
+  var cell = D[i][j];
+  var dv = cell.dv, uv = cell.uv, lv = cell.lv;
+  var sub = cell.sub, sd = cell.sd, su = cell.su, sl = cell.sl;
+  var gU = uv - su;
+  var gL = lv - sl;
+
+  function mkLine(arrow, prev, pen, res, chosen, colorCls){
+    var sign = (pen >= 0) ? '+' : '';
+    var cCls = chosen ? (' ch') : '';
+    return '<div class="r'+colorCls+cCls+'">'
+      + '<span class="ar">'+arrow+'</span>'
+      + '<span>'+prev+sign+pen+'=<span class="ov">'+res+'</span></span>'
+      + '</div>';
+  }
+
+  td.innerHTML =
+    mkLine('\u2196', sd, sub, dv, dv===score, 'd') +
+    mkLine('\u2191', su, gU,  uv, uv===score, 'u') +
+    mkLine('\u2190', sl, gL,  lv, lv===score, 'l') +
+    '<span class="bs">'+score+'</span>';
+}
+
+// ── render full matrix at a given step ────────────────────
+function renderAlg(a, step){
+  var st = STATES[a];
+  if(!st) return;
+  var S=st.S, A=st.A, D=st.D, steps=st.steps;
+  var n=st.n, m=st.m, mxI=st.mxI, mxJ=st.mxJ, isLocal=st.isLocal;
+  var divId = a+'-tbl';
+  var s = steps[step];
+  st.cur = step;
+
+  gid(a+'-info').innerHTML = s.desc;
+  gid(a+'-ct').textContent = 'Paso '+(step+1)+' / '+steps.length;
+
+  // Determine which cells should show
+  var filled = new Set();
+  for(var i=0;i<=n;i++) filled.add(i+',0');
+  for(var j=0;j<=m;j++) filled.add('0,'+j);
+  for(var si=1; si<=step; si++){
+    if(steps[si].ph==='fill') filled.add(steps[si].ci+','+steps[si].cj);
+  }
+
+  var trSet = s.trSet || new Set();
+  var curI = (s.ph==='fill') ? s.ci : -1;
+  var curJ = (s.ph==='fill') ? s.cj : -1;
+
+  for(var i=0; i<=n; i++){
+    for(var j=0; j<=m; j++){
+      var key = i+','+j;
+      var state = 'hidden';
+      if(s.ph==='trace' || s.ph==='done'){
+        state = trSet.has(key) ? 'trace' : 'vis';
+      } else if(filled.has(key)){
+        state = (i===curI && j===curJ) ? 'cur' : 'vis';
+      }
+      paintCell(divId, i, j, S, A, D, isLocal, mxI, mxJ, state);
+    }
+  }
+
+  // Highlight source cells when filling
+  if(s.ph === 'fill'){
+    var tdD = gid(divId+'__'+(curI-1)+'_'+(curJ-1));
+    var tdU = gid(divId+'__'+(curI-1)+'_'+curJ);
+    var tdL = gid(divId+'__'+curI+'_'+(curJ-1));
+    if(tdD && !tdD.classList.contains('sCur')) tdD.classList.add('sD');
+    if(tdU && !tdU.classList.contains('sCur')) tdU.classList.add('sU');
+    if(tdL && !tdL.classList.contains('sCur')) tdL.classList.add('sL');
+  }
+
+  // Show result
+  if(s.ph === 'done'){
+    var mc = 0;
+    for(var k=0;k<st.am.length;k++) if(st.am[k]==='|') mc++;
+    var tot = st.am.length || 1;
+    var finalScore = isLocal ? st.maxV : S[n][m];
+
+    // Build char-by-char colored spans so columns always align perfectly
+    var lbl = 'Seq1: ';
+    var pad = '      '; // same length as "Seq1: "
+
+    // Row 1: Seq1
+    var r1 = lbl;
+    for(var k=0;k<st.a1.length;k++){
+      var c = st.a1[k];
+      var color = c==='-' ? '#555' : 'var(--cyan)';
+      r1 += '<span style="color:'+color+'">'+c+'</span>';
+    }
+    // Row 2: match line
+    var r2 = pad;
+    for(var k=0;k<st.am.length;k++){
+      var c = st.am[k];
+      if(c==='|')       r2 += '<span style="color:var(--green)">|</span>';
+      else if(c==='\u00b7') r2 += '<span style="color:#666">\u00b7</span>';
+      else              r2 += ' ';
+    }
+    // Row 3: Seq2
+    var r3 = lbl;
+    for(var k=0;k<st.a2.length;k++){
+      var c = st.a2[k];
+      var color = c==='-' ? '#555' : 'var(--orange)';
+      r3 += '<span style="color:'+color+'">'+c+'</span>';
+    }
+
+    gid(a+'-res').style.display = 'block';
+    gid(a+'-res').innerHTML =
+      '<h3>\u2705 '+(isLocal?'Alineamiento Local (Smith-Waterman)':'Alineamiento Global (Needleman-Wunsch)')+'</h3>'
+      +'<pre class="alnpre">'+r1+'</pre>'
+      +'<pre class="alnpre">'+r2+'</pre>'
+      +'<pre class="alnpre">'+r3+'</pre>'
+      +'<br>Score:<span class="badge">'+finalScore+'</span>'
+      +' Identidad:<span class="badge">'+mc+'/'+tot+' = '+Math.round(mc/tot*100)+'%</span>';
+  } else {
+    gid(a+'-res').style.display = 'none';
+  }
+  updNav(a, step, steps.length);
+}
+
+// ── init NW / SW ──────────────────────────────────────────
+function initAlg(a){
+  var s1 = gid(a+'-s1').value.trim();
+  var s2 = gid(a+'-s2').value.trim();
+  if(!s1 || !s2) return;
+  stopAuto(a);
+  var M = parseFloat(gid(a+'-M').value);
+  var X = parseFloat(gid(a+'-X').value);
+  var G = parseFloat(gid(a+'-G').value);
+  var isLocal = (a === 'sw');
+  var d = compute(s1, s2, M, X, G, isLocal);
+  STATES[a] = {
+    S:d.S, A:d.A, D:d.D, steps:d.steps,
+    n:d.n, m:d.m, maxV:d.maxV, mxI:d.mxI, mxJ:d.mxJ,
+    a1:d.a1, am:d.am, a2:d.a2,
+    isLocal:isLocal, cur:0
+  };
+  gid(a+'-l1').textContent = s1;
+  gid(a+'-l2').textContent = s2;
+  buildTable(a+'-tbl', s1, s2);
+  renderAlg(a, 0);
+  enNav(a, d.steps.length);
+}
+
+function algStep(a, delta){
+  var st = STATES[a];
+  if(!st) return;
+  var next = Math.max(0, Math.min(st.steps.length - 1, st.cur + delta));
+  renderAlg(a, next);
+}
+function algGo(a, n){
+  var st = STATES[a];
+  if(!st) return;
+  renderAlg(a, n >= 1e9 ? st.steps.length - 1 : Math.max(0, Math.floor(n)));
+}
+
+// ── BWT ───────────────────────────────────────────────────
+function initBWT(){
+  var rawText = gid('bwt-tx').value.trim().toUpperCase();
+  var pat     = gid('bwt-pt').value.trim().toUpperCase();
+  if(!rawText || !pat){ alert('Escribe texto y patrón'); return; }
+  stopAuto('bwt');
+
+  var text = rawText + '$';
+  var n    = text.length;
+
+  // 1. Build all rotations (unsorted)
+  var allRots = [];
+  for(var i=0;i<n;i++) allRots.push({ str: text.slice(i)+text.slice(0,i), idx:i });
+
+  // 2. Sort rotations
+  var sortedRots = allRots.slice().sort(function(a,b){ return a.str<b.str?-1:1; });
+
+  // Suffix array, F, L columns
+  var SA = sortedRots.map(function(r){ return r.idx; });
+  var F  = sortedRots.map(function(r){ return r.str[0]; });
+  var L  = sortedRots.map(function(r){ return r.str[n-1]; });
+
+  // 3. Alphabet, C table, Occ table
+  var alpha = Array.from(new Set(F)).sort();
+  var C = {};
+  alpha.forEach(function(c){ C[c] = F.filter(function(x){ return x<c; }).length; });
+  var Occ = {};
+  alpha.forEach(function(c){
+    Occ[c] = new Array(n+1).fill(0);
+    for(var i=0;i<n;i++) Occ[c][i+1] = Occ[c][i] + (L[i]===c?1:0);
+  });
+
+  // 4. Backward search — record each step
+  var searchSteps = [];
+  var lo=0, hi=n-1;
+  var patRev = pat.split('').reverse();
+  for(var k=0;k<patRev.length;k++){
+    var c = patRev[k];
+    var nl, nh;
+    if(C[c]!==undefined && Occ[c]!==undefined){
+      nl = C[c] + Occ[c][lo];
+      nh = C[c] + Occ[c][hi+1] - 1;
+    } else { nl=n; nh=-1; }
+    searchSteps.push({ c:c, loIn:lo, hiIn:hi, loOut:nl, hiOut:nh,
+      cVal: C[c]!==undefined?C[c]:'—',
+      occLo: (Occ[c]?Occ[c][lo]:'—'),
+      occHi: (Occ[c]?Occ[c][hi+1]:'—')
+    });
+    lo=nl; hi=nh;
+    if(lo>hi) break;
+  }
+  var found = (lo<=hi) ? SA.slice(lo,hi+1).sort(function(a,b){return a-b;}) : [];
+
+  // 5. Build step list
+  var steps = [];
+
+  // Step 0: show unsorted rotations
+  steps.push({ ph:'rots',
+    desc:'<b>Paso 1 — Rotaciones</b>: Generamos las <b>'+n+'</b> rotaciones circulares de <b>'+text+'</b>',
+    loH:0, hiH:n-1 });
+
+  // Step 1: show sorted matrix + BWT string
+  steps.push({ ph:'sorted',
+    desc:'<b>Paso 2 — Ordenar</b>: Ordenamos lexicográficamente. La <b style="color:var(--orange)">última columna L = BWT = '+L.join('')+'</b>',
+    loH:0, hiH:n-1 });
+
+  // Step 2: show C table
+  steps.push({ ph:'ctable',
+    desc:'<b>Paso 3 — Tabla C</b>: C[c] = número de caracteres en F menores que c',
+    loH:0, hiH:n-1 });
+
+  // Steps 3..3+k: one per backward search character
+  searchSteps.forEach(function(ss, i){
+    steps.push({ ph:'search', si:i,
+      loH: ss.loOut<=ss.hiOut ? ss.loOut : -1,
+      hiH: ss.loOut<=ss.hiOut ? ss.hiOut : -1,
+      desc:'<b>Paso '+(4+i)+' — Búsqueda Backward "'+ss.c+'"</b><br>'
+        +'Rango entrada: ['+ss.loIn+', '+ss.hiIn+']<br>'
+        +'<span style="color:var(--cd)">C["'+ss.c+'"] = '+ss.cVal+'</span>'
+        +' &nbsp; <span style="color:var(--cu)">Occ['+ss.loIn+'] = '+ss.occLo+'</span>'
+        +' &nbsp; <span style="color:var(--cl)">Occ['+(ss.hiIn+1)+'] = '+ss.occHi+'</span><br>'
+        +'<b>Nuevo rango: ['+ss.loOut+', '+ss.hiOut+']</b> '
+        +(ss.loOut>ss.hiOut?'<span style="color:var(--orange)">❌ Sin coincidencia</span>':'<span style="color:var(--green)">✓</span>')
+    });
+  });
+
+  // Final step: result
+  steps.push({ ph:'done', loH:lo, hiH:hi,
+    desc:'<span class="hl">✅ Búsqueda completada</span> — '
+      +(found.length ? 'Patrón "<b>'+pat+'</b>" encontrado <b>'+found.length+'</b> vez(ces)' : 'Patrón no encontrado')
+  });
+
+  STATES.bwt = {
+    rawText:rawText, text:text, pat:pat, n:n,
+    allRots:allRots, sortedRots:sortedRots,
+    SA:SA, F:F, L:L, alpha:alpha, C:C, Occ:Occ,
+    searchSteps:searchSteps, steps:steps, found:found, cur:0
+  };
+  renderBWT(0);
+  enNav('bwt', steps.length);
+}
+
+function renderBWT(step){
+  var st = STATES.bwt;
+  if(!st) return;
+  var s = st.steps[step]; st.cur = step;
+  gid('bwt-info').innerHTML = s.desc;
+  gid('bwt-ct').textContent = 'Paso '+(step+1)+' / '+st.steps.length;
+
+  var h = '';
+  var n = st.n;
+
+  // ── Helper: render the sorted BWT matrix with optional row highlight ──
+  function sortedMatrixHtml(loH, hiH, showHighlight){
+    var mh = '<div class="bws"><h4>📋 Matriz BWT ordenada</h4>';
+    mh += '<div style="overflow-x:auto"><table class="rt">';
+    mh += '<tr><th>#</th><th style="color:var(--green)">F</th>';
+    mh += '<th style="color:var(--txt2)">— Rotación —</th>';
+    mh += '<th style="color:var(--orange)">L (BWT)</th></tr>';
+    st.sortedRots.forEach(function(r, i){
+      var inR = showHighlight && loH>=0 && i>=loH && i<=hiH;
+      var rowStyle = inR ? 'background:rgba(0,212,255,.08);border-left:3px solid var(--cyan)' : '';
+      // middle chars (exclude first and last)
+      var mid = r.str.slice(1,-1).split('').map(function(c){
+        return '<span style="color:'+(c==='$'?'#444':'var(--txt2)')+'">'+c+'</span>';
+      }).join('');
+      mh += '<tr style="'+rowStyle+'">'
+        + '<td style="color:var(--txt2)">'+i+'</td>'
+        + '<td style="color:var(--green);font-weight:700">'+st.F[i]+'</td>'
+        + '<td>'+mid+'</td>'
+        + '<td style="color:var(--orange);font-weight:700">'+st.L[i]+'</td>'
+        + '</tr>';
+    });
+    mh += '</table></div></div>';
+    return mh;
+  }
+
+  // ── Helper: BWT string with range highlight ──
+  function bwtStringHtml(loH, hiH, showHighlight){
+    var bh = '<div class="bws"><h4>🔡 L = BWT (última columna)</h4><div class="fbar">';
+    bh += '<span style="color:var(--green);font-size:.65rem;margin-right:4px;align-self:center">F:</span>';
+    st.F.forEach(function(c){ bh += '<div class="fc">'+c+'</div>'; });
+    bh += '</div><div class="fbar">';
+    bh += '<span style="color:var(--orange);font-size:.65rem;margin-right:4px;align-self:center">L:</span>';
+    st.L.forEach(function(c,i){
+      var inR = showHighlight && loH>=0 && i>=loH && i<=hiH;
+      bh += '<div class="fc'+(inR?' fr':'')+'">'+c+'</div>';
+    });
+    bh += '</div></div>';
+    return bh;
+  }
+
+  // ── Helper: C table ──
+  function cTableHtml(){
+    var ch = '<div class="bws"><h4>📊 Tabla C — C[c] = # de chars en F menores que c</h4><div class="fbar">';
+    st.alpha.forEach(function(c){
+      ch += '<div style="text-align:center;margin:0 3px">'
+        + '<div class="fc fh">'+c+'</div>'
+        + '<div class="fc" style="color:var(--txt2)">'+st.C[c]+'</div>'
+        + '</div>';
+    });
+    ch += '</div></div>';
+    return ch;
+  }
+
+  // ── Helper: search steps so far ──
+  function searchProgressHtml(upTo){
+    var sh = '<div class="bws"><h4>🔍 Backward Search — patrón en reversa: <span style="color:var(--orange)">'
+      + st.pat.split('').reverse().join(' → ')+'</span></h4>';
+    sh += '<table style="width:100%;font-size:.72rem;border-collapse:collapse">';
+    sh += '<tr style="color:var(--txt2);border-bottom:1px solid var(--bdr)">'
+      + '<th style="padding:3px 6px;text-align:left">Char</th>'
+      + '<th style="padding:3px 6px">Rango entrada</th>'
+      + '<th style="padding:3px 6px">C[c]</th>'
+      + '<th style="padding:3px 6px">Occ lo</th>'
+      + '<th style="padding:3px 6px">Occ hi+1</th>'
+      + '<th style="padding:3px 6px">Rango salida</th>'
+      + '<th style="padding:3px 6px"></th>'
+      + '</tr>';
+    for(var i=0;i<=upTo && i<st.searchSteps.length;i++){
+      var ss = st.searchSteps[i];
+      var isCur = (i===upTo);
+      var rowColor = isCur ? 'var(--txt)' : 'var(--txt2)';
+      var bg = isCur ? 'background:rgba(0,212,255,.06)' : '';
+      sh += '<tr style="border-bottom:1px solid var(--bdr);color:'+rowColor+';'+bg+'">'
+        + '<td style="padding:4px 6px;font-weight:700;color:var(--orange)">'+ss.c+'</td>'
+        + '<td style="padding:4px 6px;text-align:center">['+ss.loIn+', '+ss.hiIn+']</td>'
+        + '<td style="padding:4px 6px;text-align:center;color:var(--cd)">'+ss.cVal+'</td>'
+        + '<td style="padding:4px 6px;text-align:center;color:var(--cu)">'+ss.occLo+'</td>'
+        + '<td style="padding:4px 6px;text-align:center;color:var(--cl)">'+ss.occHi+'</td>'
+        + '<td style="padding:4px 6px;text-align:center;font-weight:700">['+ss.loOut+', '+ss.hiOut+']</td>'
+        + '<td style="padding:4px 6px">'+(ss.loOut>ss.hiOut?'❌':'<span style="color:var(--green)">✓</span>')+'</td>'
+        + '</tr>';
+    }
+    sh += '</table></div>';
+    return sh;
+  }
+
+  // ── Render by phase ──
+  if(s.ph === 'rots'){
+    // Show unsorted rotations
+    h += '<div class="bws"><h4>📜 Rotaciones (sin ordenar) — texto: <span style="color:var(--cyan)">'+st.text+'</span></h4>';
+    h += '<div style="overflow-x:auto"><table class="rt"><tr><th>#</th><th>Rotación</th><th style="color:var(--orange)">Último char</th></tr>';
+    st.allRots.forEach(function(r,i){
+      var chars = r.str.split('').map(function(c,j){
+        if(c==='$') return '<span style="color:#555">$</span>';
+        if(j===r.str.length-1) return '<span style="color:var(--orange);font-weight:700">'+c+'</span>';
+        return '<span style="color:var(--txt)">'+c+'</span>';
+      }).join('');
+      h += '<tr><td style="color:var(--txt2)">'+i+'</td><td style="font-family:\'Space Mono\',monospace;letter-spacing:2px">'+chars+'</td><td style="color:var(--orange);text-align:center;font-weight:700">'+r.str[r.str.length-1]+'</td></tr>';
+    });
+    h += '</table></div></div>';
+  }
+
+  if(s.ph === 'sorted'){
+    h += sortedMatrixHtml(0, n-1, false);
+    h += bwtStringHtml(0, n-1, false);
+  }
+
+  if(s.ph === 'ctable'){
+    h += sortedMatrixHtml(0, n-1, false);
+    h += bwtStringHtml(0, n-1, false);
+    h += cTableHtml();
+  }
+
+  if(s.ph === 'search'){
+    h += sortedMatrixHtml(s.loH, s.hiH, true);
+    h += bwtStringHtml(s.loH, s.hiH, true);
+    h += cTableHtml();
+    h += searchProgressHtml(s.si);
+  }
+
+  if(s.ph === 'done'){
+    h += sortedMatrixHtml(s.loH, s.hiH, st.found.length>0);
+    h += bwtStringHtml(s.loH, s.hiH, st.found.length>0);
+    h += cTableHtml();
+    if(st.searchSteps.length > 0) h += searchProgressHtml(st.searchSteps.length-1);
+  }
+
+  gid('bwt-body').innerHTML = h;
+
+  // Result box
+  if(s.ph === 'done'){
+    gid('bwt-res').style.display = 'block';
+    var raw = st.rawText;
+    var rh = '<h3>✅ Resultado Final</h3>';
+    rh += '<div style="margin-bottom:10px;font-size:.8rem">'
+      + 'Genoma: <b style="color:var(--cyan);letter-spacing:2px">'+raw+'</b>'
+      + '&nbsp;|&nbsp; Patrón: <b style="color:var(--orange);letter-spacing:2px">'+st.pat+'</b>'
+      + '</div>';
+
+    if(st.found.length === 0){
+      rh += '<div style="color:#f66;font-size:.9rem">❌ Patrón "<b>'+st.pat+'</b>" no encontrado en "'+raw+'"</div>';
+    } else {
+      // Genome with highlighted positions
+      var hl = new Array(raw.length).fill(false);
+      st.found.forEach(function(pos){
+        for(var k=0;k<st.pat.length;k++) if(pos+k<raw.length) hl[pos+k]=true;
+      });
+      rh += '<div style="font-family:\'Space Mono\',monospace;font-size:1.1rem;letter-spacing:4px;margin-bottom:12px;line-height:2">';
+      for(var k=0;k<raw.length;k++){
+        rh += '<span style="color:'+(hl[k]?'var(--orange)':'var(--txt2)')+'">'+raw[k]+'</span>';
+      }
+      rh += '</div>';
+
+      rh += '<div style="color:var(--green);font-size:.8rem;margin-bottom:10px">'
+        + 'Encontrado <span class="badge">'+st.found.length+'</span> vez(ces)</div>';
+
+      rh += '<div style="font-size:.82rem;line-height:2.5">';
+      st.found.forEach(function(pos, idx){
+        rh += '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">';
+        rh += '<span style="color:var(--txt2);min-width:60px;font-size:.75rem">Pos '+(idx+1)+':</span>';
+        for(var k=0;k<st.pat.length;k++){
+          rh += '<span style="background:var(--surf2);border:2px solid var(--orange);border-radius:6px;'
+            + 'padding:3px 10px;font-family:\'Space Mono\',monospace;font-size:.95rem">'
+            + '<span style="color:var(--orange);font-weight:700">'+st.pat[k]+'</span>'
+            + '<span style="color:var(--txt2);font-size:.65rem"> ['+( pos+k)+']</span>'
+            + '</span>';
+        }
+        rh += '</div>';
+      });
+      rh += '</div>';
+    }
+    gid('bwt-res').innerHTML = rh;
+  } else {
+    gid('bwt-res').style.display = 'none';
+  }
+
+  updNav('bwt', step, st.steps.length);
+}
+
+function bwtStep(delta){
+  var st = STATES.bwt; if(!st) return;
+  renderBWT(Math.max(0, Math.min(st.steps.length-1, st.cur+delta)));
+}
+function bwtGo(n){
+  var st = STATES.bwt; if(!st) return;
+  renderBWT(n>=1e9 ? st.steps.length-1 : Math.max(0,Math.floor(n)));
+}
+
+// ── boot ──────────────────────────────────────────────────
+window.onload = function(){
+  initAlg('nw');
+  initAlg('sw');
+  initBWT();
+};
+</script>
+</body>
+</html>
